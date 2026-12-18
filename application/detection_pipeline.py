@@ -113,7 +113,11 @@ class AsyncFaceMatcherWrapper(EventEmitter):
                 continue
             if event is None:  # Poison pill
                 break
-            self.matcher.on_person_detected(event)
+            try:
+                self.matcher.on_person_detected(event)
+            except Exception:
+                import traceback
+                traceback.print_exc()
 
     def _on_inner_match(self, event: FaceMatchEvent) -> None:
         """Store latest results and re-emit for external listeners."""
@@ -149,10 +153,12 @@ class DetectionPipeline:
         match_tolerance: float = 0.6,
         match_min_confidence: float = 0.5,
         match_skip_frames: int = 5,
+        shared_detector: PersonDetector | None = None,
     ) -> None:
-        self.detector = PersonDetector(
+        self.detector = shared_detector or PersonDetector(
             confidence_threshold=confidence_threshold,
         )
+        self._owns_detector = shared_detector is None
         self.matcher = FaceMatcher(
             encodings_path=encodings_path,
             tolerance=match_tolerance,
